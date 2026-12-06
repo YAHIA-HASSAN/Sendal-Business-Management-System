@@ -1,19 +1,25 @@
 {
   "name": "sendal-business-management-system",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.2",
+  "description": "Sendal Business Management demo desktop app",
+  "author": "Sendal",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "api": "node mock-api/server.mjs",
     "build": "tsc -b && vite build",
+    "build:desktop": "tsc -b && vite build --mode desktop",
+    "dist:windows": "npm run build:desktop && electron-builder --win nsis",
+    "desktop:dev": "electron .",
     "lint": "eslint .",
     "preview": "vite preview"
   },
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.5"
+    "react-router-dom": "^7.18.5",
+    "react-to-print": "^3.3.0"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",
@@ -26,6 +32,8 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "babel-plugin-react-compiler": "^1.0.0",
+    "electron": "^41.10.7",
+    "electron-builder": "^26.18.0",
     "eslint": "^10.14.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
@@ -34,5 +42,45 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.1",
     "vite": "^8.3.6"
+  },
+  "main": "electron/main.mjs",
+  "build": {
+    "appId": "com.sendal.business",
+    "productName": "Sendal Business",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "mock-api",
+        "to": "mock-api",
+        "filter": [
+          "server.mjs",
+          "db.json"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }

@@ -2,16 +2,16 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createCustomer, getBillDetails, getCustomers, getInvoices, recordBillPayment, updateCustomer } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import type { Customer, InvoiceSummary } from "../data/invoiceStore";
+import InvoiceReceipt, { type ReceiptDetails } from "../components/InvoiceReceipt";
 import "./Customers.css";
 
 const money = new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 2 });
-type BillDetails = Awaited<ReturnType<typeof getBillDetails>>;
 
 export default function Customers() {
   const { user } = useAuth();
   const [customers, setCustomers] = useState<Customer[]>([]); const [selectedId, setSelectedId] = useState(""); const [bills, setBills] = useState<InvoiceSummary[]>([]);
   const [search, setSearch] = useState(""); const [customerPage, setCustomerPage] = useState(1); const [billPage, setBillPage] = useState(1); const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [editing, setEditing] = useState<Customer>();
-  const [details, setDetails] = useState<BillDetails>(); const [payingBill, setPayingBill] = useState<InvoiceSummary>();
+  const [details, setDetails] = useState<ReceiptDetails>(); const [payingBill, setPayingBill] = useState<InvoiceSummary>();
   useEffect(() => {
     let active = true;
     getCustomers().then((list) => { if (active) { setCustomers(list); if (list[0]) setSelectedId(list[0].id); } })
@@ -51,6 +51,6 @@ export default function Customers() {
     </div>}
     {editing && <div className="payment-overlay" role="presentation"><form className="payment-dialog grid gap-4" dir="rtl" onSubmit={saveCustomer}><h2 className="m-0">{editing.id ? "تعديل عميل" : "إضافة عميل"}</h2><label className="grid gap-1 text-xs">اسم العميل<input className="h-10 rounded-lg border border-slate-200 px-3 text-sm" name="name" defaultValue={editing.name} required /></label><label className="grid gap-1 text-xs">رقم الهاتف<input className="h-10 rounded-lg border border-slate-200 px-3 text-sm" name="phone" defaultValue={editing.phoneNumber} required /></label><footer className="flex justify-between"><button type="button" className="payment-back-button" onClick={() => setEditing(undefined)}>إلغاء</button><button className="checkout-button" type="submit">حفظ</button></footer></form></div>}
     {payingBill && <div className="payment-overlay" role="presentation"><form className="payment-dialog grid gap-4" dir="rtl" onSubmit={payBill}><h2 className="m-0">تسجيل دفعة للفاتورة #{payingBill.number}</h2><p className="m-0 text-sm text-slate-500">المتبقي {money.format(payingBill.remaining)}</p><label className="grid gap-1 text-xs">المبلغ<input className="h-10 rounded-lg border border-slate-200 px-3 text-sm" name="amount" type="number" min="0.01" max={payingBill.remaining} step="0.01" required /></label><label className="grid gap-1 text-xs">طريقة الدفع<select className="h-10 rounded-lg border border-slate-200 px-3 text-sm" name="method"><option value="cash">نقدي</option><option value="wallet">محفظة إلكترونية</option><option value="card">بطاقة</option><option value="bank">تحويل بنكي</option></select></label><footer className="flex justify-between"><button type="button" className="payment-back-button" onClick={() => setPayingBill(undefined)}>إلغاء</button><button className="checkout-button" type="submit">تأكيد الدفعة</button></footer></form></div>}
-    {details && <div className="payment-overlay receipt-overlay" role="presentation" onMouseDown={(e) => { if (e.currentTarget === e.target) setDetails(undefined); }}><section className="receipt-dialog" dir="rtl"><div className="receipt-sheet"><h2>سندال</h2><p>فاتورة بيع #{details.bill.id}</p>{selected && <p>{selected.name} — {selected.phoneNumber}</p>}<p>{new Date(details.bill.issue_datetime).toLocaleString("ar-EG")}</p><hr />{details.items.map((item) => <div className="receipt-line" key={item.id}><span>{item.name} × {item.quantity}</span><strong>{money.format(item.price * item.quantity)}</strong></div>)}<hr /><div className="receipt-line"><span>الخصم</span><strong>{money.format(details.bill.discount_amount)}</strong></div><div className="receipt-line"><span>صافي الفاتورة</span><strong>{money.format(details.bill.amount)}</strong></div><div className="receipt-line"><span>المدفوع</span><strong>{money.format(details.payments.reduce((sum, p) => sum + p.amount, 0))}</strong></div><div className="receipt-line"><span>المتبقي</span><strong>{money.format(Math.max(0, details.bill.amount - details.payments.reduce((sum, p) => sum + p.amount, 0)))}</strong></div>{details.bill.notes && <p className="receipt-notes">{details.bill.notes}</p>}</div><footer className="receipt-actions"><button className="payment-back-button" onClick={() => setDetails(undefined)}>إغلاق</button><button className="checkout-button" onClick={() => window.print()}>طباعة إيصال 80 مم</button></footer></section></div>}
+    {details && <InvoiceReceipt details={details} customer={selected} onClose={() => setDetails(undefined)} />}
   </main>;
 }

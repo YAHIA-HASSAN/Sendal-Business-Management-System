@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const port = Number(process.env.MOCK_API_PORT ?? 3001);
+const host = process.env.MOCK_API_HOST ?? "127.0.0.1";
 const databasePath = process.env.MOCK_API_DB_PATH ? path.resolve(process.env.MOCK_API_DB_PATH) : fileURLToPath(new URL("./db.json", import.meta.url));
 const collectionNames = new Set(["users", "customers", "categories", "products", "sellingPriceHistory", "buyingPriceHistory", "bills", "soldItems", "paymentHistory", "cashMovements", "stockMovements", "cashDrawers"]);
 const discountApprovals = new Map();
@@ -51,7 +52,7 @@ async function login(req, res) {
   if (req.method !== "POST") return reply(res, 405, { message: "Method not allowed" });
   const { username, password } = await bodyOf(req);
   const db = await readDb();
-  const user = db.users.find((entry) => entry.username === username && entry.password_hashed == (password));
+  const user = db.users.find((entry) => entry.username === username && entry.password_hashed === hashPassword(password));
   if (!user) return reply(res, 401, { message: "اسم المستخدم أو كلمة المرور غير صحيحة." });
   return reply(res, 200, { token: `demo-${randomUUID()}`, user: withoutSecret(user) });
 }
@@ -276,4 +277,4 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(port, "0.0.0.0", () => console.log(`Sendal mock JSON API: http://localhost:${port}/api`));
+server.listen(port, host, () => console.log(`Sendal mock JSON API: http://${host}:${port}/api`));

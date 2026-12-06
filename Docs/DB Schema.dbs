@@ -52,9 +52,9 @@
 			<column name="date_time" type="DATETIME" mandatory="y" />
 			<column name="amount" type="NUMERIC" length="12" decimal="2" mandatory="y" />
 			<column name="type" type="BOOLEAN" mandatory="y" />
-			<column name="reason" prior="direction" type="VARCHAR" length="50" mandatory="y" />
+			<column name="reason" prior="direction" type="VARCHAR" length="50" />
 			<column name="user_id" type="UUID" mandatory="y" />
-			<column name="bill_id" type="UUID" mandatory="y" />
+			<column name="bill_id" type="UUID" />
 			<index name="pk_cash_movement" unique="PRIMARY_KEY" >
 				<column name="id" />
 			</index>

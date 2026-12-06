@@ -84,7 +84,8 @@ export type CashMovement = {
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, {
+  const apiBase = window.sendalDesktop?.apiBase ?? "/api";
+  const response = await fetch(`${apiBase}${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...init?.headers },
   });

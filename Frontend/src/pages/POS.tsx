@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { approveDiscount, createCustomer, getCustomers, getProducts, issueInvoice } from "../api/client";
+import { approveDiscount, createCustomer, getBillDetails, getCustomers, getProducts, issueInvoice } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import type { Customer, InvoiceLine, Payment, Product } from "../data/invoiceStore";
 import SearchForm from "../components/SearchForm/SearchForm";
 import Purchase from "../components/Purchase/Purchase";
 import DiscountApprovalDialog from "../components/POS/DiscountApprovalDialog";
 import PaymentDialog from "../components/POS/PaymentDialog";
+import InvoiceReceipt, { type ReceiptDetails } from "../components/InvoiceReceipt";
 import type { PaymentDraft } from "../components/POS/types";
 import "./POS.css";
 
@@ -34,6 +35,7 @@ export default function POS() {
   const [discountError, setDiscountError] = useState("");
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const [customerSaving, setCustomerSaving] = useState(false);
+  const [issuedReceipt, setIssuedReceipt] = useState<ReceiptDetails>();
 
   useEffect(() => {
     Promise.all([getProducts(), getCustomers()]).then(([nextProducts, nextCustomers]) => {
@@ -98,7 +100,12 @@ export default function POS() {
     setIssuing(true);
     try {
       const bill = await issueInvoice({ sellerId: user.id, customerId: customerId || null, items, payments: payments.map((payment): Payment => ({ method: payment.method, amount: Number(payment.amount) || 0 })), discountAmount, discountApprovalToken, warranty, notes });
-      navigate("/Bills", { state: { issuedInvoiceNumber: bill.id } });
+      setPaymentStep(false);
+      try {
+        setIssuedReceipt(await getBillDetails(bill.id));
+      } catch {
+        navigate("/Bills", { state: { issuedInvoiceNumber: bill.id, printUnavailable: true } });
+      }
     } catch (issueError) {
       setError(issueError instanceof Error ? issueError.message : "تعذر إصدار الفاتورة.");
       try { setProducts(await getProducts()); } catch { /* Keep the original API error visible. */ }
@@ -116,6 +123,7 @@ export default function POS() {
       )}
       {discountModalOpen && <DiscountApprovalDialog discountAmount={discountAmount} error={discountError} onApprove={handleApproveDiscount} onClose={() => setDiscountModalOpen(false)} />}
       {paymentStep && <PaymentDialog total={total} paid={paid} remaining={remaining} payments={payments} invalidPayments={invalidPayments} error={error} isIssuing={issuing} onAddPayment={() => setPayments((current) => [...current, newPayment()])} onUpdatePayment={(id, updates) => setPayments((current) => current.map((payment) => payment.id === id ? { ...payment, ...updates } : payment))} onRemovePayment={(id) => setPayments((current) => current.filter((payment) => payment.id !== id))} onClose={() => { setPaymentStep(false); setError(""); }} onIssue={handleIssueInvoice} />}
+      {issuedReceipt && <InvoiceReceipt details={issuedReceipt} customer={customers.find((customer) => customer.id === issuedReceipt.bill.buyer_id)} autoPrint onAfterPrint={() => navigate("/Bills", { state: { issuedInvoiceNumber: issuedReceipt.bill.id } })} onClose={() => navigate("/Bills", { state: { issuedInvoiceNumber: issuedReceipt.bill.id } })} />}
       {customerModalOpen && <CustomerQuickCreate saving={customerSaving} onClose={() => setCustomerModalOpen(false)} onSave={handleCreateCustomer} />}
     </main>
   );

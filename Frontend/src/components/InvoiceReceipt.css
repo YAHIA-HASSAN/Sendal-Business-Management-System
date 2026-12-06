@@ -1,0 +1,91 @@
+@reference "../index.css";
+
+@layer components {
+  .invoice-receipt-dialog {
+    @apply max-h-[90dvh] w-full max-w-[420px] overflow-auto rounded-xl bg-white p-5 shadow-2xl;
+  }
+  .invoice-receipt-sheet {
+    @apply mx-auto w-[72mm] bg-white p-3 text-sm text-black;
+  }
+  .invoice-receipt-sheet h2,
+  .invoice-receipt-sheet p {
+    @apply my-1 text-center;
+  }
+  .invoice-receipt-sheet h2 {
+    @apply text-xl font-bold;
+  }
+  .invoice-receipt-sheet p {
+    @apply text-xs;
+  }
+  .invoice-receipt-line {
+    @apply flex justify-between gap-2 py-1 text-xs;
+  }
+  .invoice-receipt-notes {
+    @apply mt-3 whitespace-pre-wrap border-t border-dashed border-slate-400 pt-2 text-right text-xs;
+  }
+  .invoice-receipt-actions {
+    @apply mt-4 flex justify-between gap-3;
+  }
+  .invoice-receipt-error { @apply mt-3 rounded-lg bg-red-50 p-2 text-xs text-red-700; }
+}
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 3mm;
+  }
+  html,
+  body,
+  #root,
+  .app-shell,
+  .page {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  .invoice-receipt-overlay,
+  .invoice-receipt-overlay *,
+  .invoice-receipt-sheet,
+  .invoice-receipt-sheet * {
+    visibility: visible !important;
+  }
+  .invoice-receipt-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    display: block !important;
+    width: 80mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 3mm !important;
+    background: white !important;
+  }
+  .invoice-receipt-dialog {
+    position: absolute !important;
+    top: 0 !important;
+    right: 0 !important;
+    min-height: 0 !important;
+    width: 74mm !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 3mm !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .invoice-receipt-sheet {
+    width: 74mm !important;
+    margin: 3mm !important;
+    padding: 0 !important;
+    print-color-adjust: exact;
+  }
+  .invoice-receipt-actions {
+    display: none !important;
+  }
+}

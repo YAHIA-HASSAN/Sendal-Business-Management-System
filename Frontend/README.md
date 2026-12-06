@@ -29,6 +29,17 @@ The demo login accepts `admin / demo123` and `noah / demo123`. Demo user passwor
 
 The UI also uses workflow endpoints: `POST /api/bills/issue` atomically records a sale and its movements, `POST /api/bills/:id/payments` records later payments, `POST /api/auth/approve-discount` approves a discount with an admin account, and `/api/inventory/products` records price and stock history. The demo session is stored according to “Remember me”; role checks are UI-only until the real backend adds authorization.
 
+## Windows demo installer
+
+Build a Windows x64 installer from Windows with:
+
+```sh
+npm install
+npm run dist:windows
+```
+
+The installer is written to `release/Sendal Business Setup 0.1.2.exe`. It starts the frontend and mock JSON API together. Demo data is copied on first launch to the current Windows user's application data folder and is retained between launches. Each installed computer has its own separate data. Demo sign-ins are `admin / demo123` and `noah / demo123`. This package is for demonstration only; the mock API does not provide production authentication or shared/cloud storage. The installer is unsigned and Windows may show a publisher warning.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

@@ -3,7 +3,7 @@
     {
       "id": "user-demo",
       "username": "noah",
-      "password_hashed": "1234",
+      "password_hashed": "sha256:d3ad9315b7be5dd53b31a273b3b3aba5defe700808305aa16a3062b76658a791",
       "role": "seller",
       "name": "نوح",
       "start_date": "2024-03-01",
@@ -13,7 +13,7 @@
     {
       "id": "admin-demo",
       "username": "admin",
-      "password_hashed": "1234",
+      "password_hashed": "sha256:d3ad9315b7be5dd53b31a273b3b3aba5defe700808305aa16a3062b76658a791",
       "role": "admin",
       "name": "مدير تجريبي",
       "start_date": "2023-01-15",
@@ -66,7 +66,7 @@
       "code": "SCR-IP13",
       "active": true,
       "category": "قطع غيار",
-      "stock": 17,
+      "stock": 13,
       "warranty": "90 يوم"
     },
     {
@@ -75,7 +75,7 @@
       "code": "CHR-TC20",
       "active": true,
       "category": "إكسسوارات",
-      "stock": 14,
+      "stock": 12,
       "warranty": "30 يوم"
     },
     {
@@ -93,7 +93,7 @@
       "code": "CAS-IP13",
       "active": true,
       "category": "إكسسوارات",
-      "stock": 19,
+      "stock": 18,
       "warranty": "بدون ضمان"
     },
     {
@@ -279,6 +279,76 @@
   ],
   "bills": [
     {
+      "id": "bill-1010",
+      "issue_datetime": "2026-12-06T16:52:23.189Z",
+      "status": "paid",
+      "seller_id": "admin-demo",
+      "buyer_id": null,
+      "notes": "",
+      "amount": 1250,
+      "discount_amount": 0
+    },
+    {
+      "id": "bill-1009",
+      "issue_datetime": "2026-12-06T16:45:58.617Z",
+      "status": "paid",
+      "seller_id": "admin-demo",
+      "buyer_id": null,
+      "notes": "",
+      "amount": 320,
+      "discount_amount": 0
+    },
+    {
+      "id": "bill-1008",
+      "issue_datetime": "2026-12-06T16:37:12.269Z",
+      "status": "paid",
+      "seller_id": "admin-demo",
+      "buyer_id": null,
+      "notes": "",
+      "amount": 1250,
+      "discount_amount": 0
+    },
+    {
+      "id": "bill-1007",
+      "issue_datetime": "2026-12-06T16:35:59.934Z",
+      "status": "paid",
+      "seller_id": "admin-demo",
+      "buyer_id": null,
+      "notes": "",
+      "amount": 1250,
+      "discount_amount": 0
+    },
+    {
+      "id": "bill-1006",
+      "issue_datetime": "2026-12-06T16:19:58.327Z",
+      "status": "paid",
+      "seller_id": "user-demo",
+      "buyer_id": null,
+      "notes": "",
+      "amount": 320,
+      "discount_amount": 0
+    },
+    {
+      "id": "bill-1005",
+      "issue_datetime": "2026-12-06T16:19:28.346Z",
+      "status": "paid",
+      "seller_id": "admin-demo",
+      "buyer_id": null,
+      "notes": "",
+      "amount": 180,
+      "discount_amount": 0
+    },
+    {
+      "id": "bill-1004",
+      "issue_datetime": "2026-12-06T16:18:32.939Z",
+      "status": "paid",
+      "seller_id": "admin-demo",
+      "buyer_id": null,
+      "notes": "",
+      "amount": 1250,
+      "discount_amount": 0
+    },
+    {
       "id": "bill-1001",
       "issue_datetime": "2026-11-12T10:15:00.000Z",
       "status": "paid",
@@ -337,6 +407,55 @@
       "bill_id": "bill-1003",
       "quantity": 3,
       "price_per_each": 180
+    },
+    {
+      "id": "bill-1004-item-1",
+      "product_id": "product-001",
+      "bill_id": "bill-1004",
+      "quantity": 1,
+      "price_per_each": 1250
+    },
+    {
+      "id": "bill-1005-item-1",
+      "product_id": "product-004",
+      "bill_id": "bill-1005",
+      "quantity": 1,
+      "price_per_each": 180
+    },
+    {
+      "id": "bill-1006-item-1",
+      "product_id": "product-002",
+      "bill_id": "bill-1006",
+      "quantity": 1,
+      "price_per_each": 320
+    },
+    {
+      "id": "bill-1007-item-1",
+      "product_id": "product-001",
+      "bill_id": "bill-1007",
+      "quantity": 1,
+      "price_per_each": 1250
+    },
+    {
+      "id": "bill-1008-item-1",
+      "product_id": "product-001",
+      "bill_id": "bill-1008",
+      "quantity": 1,
+      "price_per_each": 1250
+    },
+    {
+      "id": "bill-1009-item-1",
+      "product_id": "product-002",
+      "bill_id": "bill-1009",
+      "quantity": 1,
+      "price_per_each": 320
+    },
+    {
+      "id": "bill-1010-item-1",
+      "product_id": "product-001",
+      "bill_id": "bill-1010",
+      "quantity": 1,
+      "price_per_each": 1250
     }
   ],
   "paymentHistory": [
@@ -367,6 +486,55 @@
       "payment_method": "cash",
       "datetime": "2026-11-17T20:41:10.798Z",
       "bill_id": "bill-1002"
+    },
+    {
+      "id": "payment-3993713b-01ed-45a2-952e-05bd4e416cba",
+      "amount": 1250,
+      "payment_method": "cash",
+      "datetime": "2026-12-06T16:18:32.939Z",
+      "bill_id": "bill-1004"
+    },
+    {
+      "id": "payment-744a9f53-4688-4331-bdc2-709aa1658ff9",
+      "amount": 180,
+      "payment_method": "cash",
+      "datetime": "2026-12-06T16:19:28.346Z",
+      "bill_id": "bill-1005"
+    },
+    {
+      "id": "payment-e37c81e8-a722-4ae6-ba86-618720142430",
+      "amount": 320,
+      "payment_method": "cash",
+      "datetime": "2026-12-06T16:19:58.327Z",
+      "bill_id": "bill-1006"
+    },
+    {
+      "id": "payment-659a5071-4de1-4267-ac17-cc12aaccbed3",
+      "amount": 1250,
+      "payment_method": "cash",
+      "datetime": "2026-12-06T16:35:59.934Z",
+      "bill_id": "bill-1007"
+    },
+    {
+      "id": "payment-f0ec783c-866e-4e9d-9dd2-340763644e8d",
+      "amount": 1250,
+      "payment_method": "cash",
+      "datetime": "2026-12-06T16:37:12.269Z",
+      "bill_id": "bill-1008"
+    },
+    {
+      "id": "payment-61e943ef-aa69-46f5-89e9-98789c17c93c",
+      "amount": 320,
+      "payment_method": "cash",
+      "datetime": "2026-12-06T16:45:58.617Z",
+      "bill_id": "bill-1009"
+    },
+    {
+      "id": "payment-36cfadb7-7902-4c3c-8ecc-36d21bf86060",
+      "amount": 1250,
+      "payment_method": "cash",
+      "datetime": "2026-12-06T16:52:23.189Z",
+      "bill_id": "bill-1010"
     }
   ],
   "cashMovements": [
@@ -459,6 +627,69 @@
       "reason": "2",
       "user_id": "admin-demo",
       "bill_id": null
+    },
+    {
+      "id": "cash-fff15209-b38e-4d05-9f1b-7a7b0d761f59",
+      "date_time": "2026-12-06T16:18:32.939Z",
+      "amount": 1250,
+      "type": "in",
+      "reason": "دفعة نقدية للفاتورة bill-1004",
+      "user_id": "admin-demo",
+      "bill_id": "bill-1004"
+    },
+    {
+      "id": "cash-379a2a4f-c01e-4ae3-bc09-4be92bb7cecc",
+      "date_time": "2026-12-06T16:19:28.346Z",
+      "amount": 180,
+      "type": "in",
+      "reason": "دفعة نقدية للفاتورة bill-1005",
+      "user_id": "admin-demo",
+      "bill_id": "bill-1005"
+    },
+    {
+      "id": "cash-e8d03fae-e625-434a-bbc4-261d7026aba6",
+      "date_time": "2026-12-06T16:19:58.327Z",
+      "amount": 320,
+      "type": "in",
+      "reason": "دفعة نقدية للفاتورة bill-1006",
+      "user_id": "user-demo",
+      "bill_id": "bill-1006"
+    },
+    {
+      "id": "cash-f2f1e199-e585-453f-974e-d49ef05930f3",
+      "date_time": "2026-12-06T16:35:59.934Z",
+      "amount": 1250,
+      "type": "in",
+      "reason": "دفعة نقدية للفاتورة bill-1007",
+      "user_id": "admin-demo",
+      "bill_id": "bill-1007"
+    },
+    {
+      "id": "cash-45096665-ea88-42af-807a-a04af2c5caa5",
+      "date_time": "2026-12-06T16:37:12.269Z",
+      "amount": 1250,
+      "type": "in",
+      "reason": "دفعة نقدية للفاتورة bill-1008",
+      "user_id": "admin-demo",
+      "bill_id": "bill-1008"
+    },
+    {
+      "id": "cash-8ea0f4ca-5aef-4fe5-b3bd-86f381416a5d",
+      "date_time": "2026-12-06T16:45:58.617Z",
+      "amount": 320,
+      "type": "in",
+      "reason": "دفعة نقدية للفاتورة bill-1009",
+      "user_id": "admin-demo",
+      "bill_id": "bill-1009"
+    },
+    {
+      "id": "cash-4032b48f-768e-45ca-ac50-e0f93c1d552e",
+      "date_time": "2026-12-06T16:52:23.189Z",
+      "amount": 1250,
+      "type": "in",
+      "reason": "دفعة نقدية للفاتورة bill-1010",
+      "user_id": "admin-demo",
+      "bill_id": "bill-1010"
     }
   ],
   "stockMovements": [
@@ -557,13 +788,69 @@
       "product_id": "product-001",
       "user_id": "admin-demo",
       "bill_id": null
+    },
+    {
+      "id": "stock-a82acbec-f258-4ea7-b2cf-3abc87205c63",
+      "type": "out",
+      "quantity": 1,
+      "product_id": "product-001",
+      "user_id": "admin-demo",
+      "bill_id": "bill-1004"
+    },
+    {
+      "id": "stock-4488b700-6865-41be-88fe-3a193021b09b",
+      "type": "out",
+      "quantity": 1,
+      "product_id": "product-004",
+      "user_id": "admin-demo",
+      "bill_id": "bill-1005"
+    },
+    {
+      "id": "stock-69b91085-17ac-4f6b-ab5f-7b845228f495",
+      "type": "out",
+      "quantity": 1,
+      "product_id": "product-002",
+      "user_id": "user-demo",
+      "bill_id": "bill-1006"
+    },
+    {
+      "id": "stock-10077b60-0957-45ee-938e-048550de52f8",
+      "type": "out",
+      "quantity": 1,
+      "product_id": "product-001",
+      "user_id": "admin-demo",
+      "bill_id": "bill-1007"
+    },
+    {
+      "id": "stock-8a833d32-f4a6-4a00-a956-c7a255abb173",
+      "type": "out",
+      "quantity": 1,
+      "product_id": "product-001",
+      "user_id": "admin-demo",
+      "bill_id": "bill-1008"
+    },
+    {
+      "id": "stock-b39915a5-de34-4c72-b2e7-2ec64607eb1d",
+      "type": "out",
+      "quantity": 1,
+      "product_id": "product-002",
+      "user_id": "admin-demo",
+      "bill_id": "bill-1009"
+    },
+    {
+      "id": "stock-00914cde-824a-4f70-be86-47714cfabf1c",
+      "type": "out",
+      "quantity": 1,
+      "product_id": "product-001",
+      "user_id": "admin-demo",
+      "bill_id": "bill-1010"
     }
   ],
   "cashDrawers": [
     {
       "id": "drawer-main",
-      "balance": 1444,
-      "last_cash_movement": "cash-0c03bc3a-3f5f-4897-aa7c-3e801916421b"
+      "balance": 7264,
+      "last_cash_movement": "cash-4032b48f-768e-45ca-ac50-e0f93c1d552e"
     }
   ]
 }
