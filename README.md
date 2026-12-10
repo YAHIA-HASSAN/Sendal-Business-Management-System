@@ -2,6 +2,8 @@
 
 Sendal is a single-computer store management application. It combines a React and TypeScript frontend, an Express API, and a local SQLite database. The Windows desktop app packages the frontend and API together, so it does not require a separately installed database server.
 
+Current application version: **1.0.0**. See the [changelog](CHANGELOG.md) for this release’s highlights.
+
 ## Project structure
 
 ```text

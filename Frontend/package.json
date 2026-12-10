@@ -1,8 +1,8 @@
 {
   "name": "sendal-business-management-system",
   "private": true,
-  "version": "0.1.3",
-  "description": "Sendal Business Management demo desktop app",
+  "version": "1.0.0",
+  "description": "Sendal Business Management desktop app",
   "author": "Sendal",
   "type": "module",
   "scripts": {
