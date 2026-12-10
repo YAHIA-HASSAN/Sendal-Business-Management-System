@@ -1,12 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
-import {
-  createExpense,
-  getCashDrawer,
-  getCashMovements,
-  type CashMovement,
-} from "../api/client";
-import { useAuth } from "../auth/AuthContext";
-import type { CashDrawerRecord } from "../data/invoiceStore";
+import { useExpensesPage } from "../hooks/useExpensesPage";
 
 const currency = new Intl.NumberFormat("ar-EG", {
   style: "currency",
@@ -17,94 +9,20 @@ const fieldClass =
   "h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100";
 
 export default function Expenses() {
-  const { user } = useAuth();
-  const [drawer, setDrawer] = useState<CashDrawerRecord | null>(null);
-  const [movements, setMovements] = useState<CashMovement[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [page, setPage] = useState(1);
-  const pageSize = 8;
-  const expenses = movements.filter((movement) => movement.type === "out");
-  const pageCount = Math.max(1, Math.ceil(expenses.length / pageSize));
-  const visibleExpenses = expenses.slice(
-    (page - 1) * pageSize,
-    page * pageSize,
-  );
-
-  async function refresh() {
-    setLoading(true);
-    setError("");
-    try {
-      const [nextDrawer, nextMovements] = await Promise.all([
-        getCashDrawer(),
-        getCashMovements(),
-      ]);
-      setDrawer(nextDrawer);
-      setMovements(nextMovements);
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "تعذر تحميل المصروفات.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([getCashDrawer(), getCashMovements()])
-      .then(([nextDrawer, nextMovements]) => {
-        if (active) {
-          setDrawer(nextDrawer);
-          setMovements(nextMovements);
-        }
-      })
-      .catch((loadError: unknown) => {
-        if (active)
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : "تعذر تحميل المصروفات.",
-          );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!user) return;
-    const formElement = event.currentTarget;
-    const form = new FormData(event.currentTarget);
-    setSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      await createExpense({
-        amount: Number(form.get("amount")),
-        reason: String(form.get("reason")).trim(),
-        userId: user.id,
-      });
-      formElement.reset();
-      setNotice("تم تسجيل حركة السحب وتحديث رصيد الخزنة.");
-      setPage(1);
-      await refresh();
-    } catch (saveError) {
-      setError(
-        saveError instanceof Error ? saveError.message : "تعذر تسجيل المصروف.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
+  const {
+    drawer,
+    expenses,
+    loading,
+    saving,
+    error,
+    notice,
+    page,
+    setPage,
+    pageCount,
+    visibleExpenses,
+    refresh,
+    submit,
+  } = useExpensesPage();
 
   return (
     <main

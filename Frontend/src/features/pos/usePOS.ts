@@ -1,0 +1,304 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { approveDiscount } from "../../services/authService";
+import { createCustomer, getCustomers } from "../../services/customerService";
+import { getBillDetails, issueInvoice } from "../../services/billingService";
+import { getProducts } from "../../services/inventoryService";
+import { useAuth } from "../../auth/AuthContext";
+import type {
+  Customer,
+  InvoiceLine,
+  Payment,
+  Product,
+} from "../../data/invoiceStore";
+import type { ReceiptDetails } from "../../components/InvoiceReceipt";
+import type { PaymentDraft } from "../../components/POS/types";
+
+const newPayment = (amount = 0): PaymentDraft => ({
+  id: `${Date.now()}-${Math.random()}`,
+  method: "cash",
+  amount: String(amount),
+});
+
+export function usePOS() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [items, setItems] = useState<InvoiceLine[]>([]);
+  const [paymentStep, setPaymentStep] = useState(false);
+  const [issuing, setIssuing] = useState(false);
+  const [payments, setPayments] = useState<PaymentDraft[]>([]);
+  const [error, setError] = useState("");
+  const [customerId, setCustomerId] = useState("");
+  const [discountAmount, setDiscountAmount] = useState(0);
+  const [approvedDiscountAmount, setApprovedDiscountAmount] = useState<
+    number | null
+  >(null);
+  const [discountApprovalToken, setDiscountApprovalToken] = useState<string>();
+  const [warranty, setWarranty] = useState("");
+  const [notes, setNotes] = useState("");
+  const [discountModalOpen, setDiscountModalOpen] = useState(false);
+  const [discountError, setDiscountError] = useState("");
+  const [customerModalOpen, setCustomerModalOpen] = useState(false);
+  const [customerSaving, setCustomerSaving] = useState(false);
+  const [issuedReceipt, setIssuedReceipt] = useState<ReceiptDetails>();
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([getProducts(), getCustomers()])
+      .then(([nextProducts, nextCustomers]) => {
+        if (active) {
+          setProducts(nextProducts);
+          setCustomers(nextCustomers);
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (active)
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "تعذر تحميل بيانات نقطة البيع.",
+          );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const subtotal =
+    Math.round(
+      items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0) *
+        100,
+    ) / 100;
+  const total = Math.max(0, subtotal - discountAmount);
+  const paid = payments.reduce(
+    (sum, payment) => sum + (Number(payment.amount) || 0),
+    0,
+  );
+  const remaining = Math.max(0, total - paid);
+  const invalidDiscount = discountAmount < 0 || discountAmount > subtotal;
+  const invalidPayments = payments.some(
+    (payment) =>
+      payment.amount.trim() === "" ||
+      !Number.isFinite(Number(payment.amount)) ||
+      Number(payment.amount) < 0,
+  );
+  const isDiscountApproved =
+    discountAmount === 0 || approvedDiscountAmount === discountAmount;
+  const selectedQuantities = useMemo(
+    () =>
+      Object.fromEntries(items.map((item) => [item.productId, item.quantity])),
+    [items],
+  );
+  const matchingProducts = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase("ar");
+    return products.filter(
+      (product) =>
+        product.stock > 0 &&
+        (!query ||
+          `${product.name} ${product.code}`
+            .toLocaleLowerCase("ar")
+            .includes(query)),
+    );
+  }, [products, search]);
+
+  function invalidateDiscountApproval() {
+    setApprovedDiscountAmount(null);
+    setDiscountApprovalToken(undefined);
+  }
+  function addProduct(product: Product) {
+    setError("");
+    const existing = items.find((item) => item.productId === product.id);
+    if (existing && existing.quantity >= product.stock) {
+      setError(`المتاح من ${product.name} هو ${product.stock} فقط.`);
+      return;
+    }
+    invalidateDiscountApproval();
+    setItems((current) =>
+      existing
+        ? current.map((item) =>
+            item.productId === product.id
+              ? { ...item, quantity: item.quantity + 1 }
+              : item,
+          )
+        : [
+            ...current,
+            {
+              productId: product.id,
+              name: product.name,
+              code: product.code,
+              unitPrice: product.unitPrice,
+              quantity: 1,
+            },
+          ],
+    );
+  }
+  function changeQuantity(productId: string, delta: number) {
+    const item = items.find((entry) => entry.productId === productId);
+    const available =
+      products.find((product) => product.id === productId)?.stock ?? 0;
+    if (!item) return;
+    const quantity = Math.min(available, Math.max(1, item.quantity + delta));
+    if (quantity !== item.quantity) invalidateDiscountApproval();
+    setItems((current) =>
+      current.map((entry) =>
+        entry.productId === productId ? { ...entry, quantity } : entry,
+      ),
+    );
+  }
+  function clearInvoice() {
+    setItems([]);
+    setCustomerId("");
+    setDiscountAmount(0);
+    invalidateDiscountApproval();
+    setWarranty("");
+    setNotes("");
+    setError("");
+  }
+  function startPayment() {
+    if (!items.length) return;
+    if (invalidDiscount || !isDiscountApproved) {
+      setError("يجب اعتماد الخصم الصحيح من المدير قبل المتابعة.");
+      return;
+    }
+    setPayments([newPayment(total)]);
+    setError("");
+    setPaymentStep(true);
+  }
+  async function handleApproveDiscount(username: string, password: string) {
+    try {
+      const approval = await approveDiscount(
+        username,
+        password,
+        discountAmount,
+        subtotal,
+      );
+      setApprovedDiscountAmount(discountAmount);
+      setDiscountApprovalToken(approval.approval_token);
+      setDiscountError("");
+      setDiscountModalOpen(false);
+    } catch (approvalError) {
+      setDiscountError(
+        approvalError instanceof Error
+          ? approvalError.message
+          : "تعذر اعتماد الخصم.",
+      );
+    }
+  }
+  async function handleCreateCustomer(name: string, phoneNumber: string) {
+    setCustomerSaving(true);
+    try {
+      const customer = await createCustomer({ name, phoneNumber });
+      setCustomers((current) => [...current, customer]);
+      setCustomerId(customer.id);
+      setCustomerModalOpen(false);
+    } catch (createError) {
+      setError(
+        createError instanceof Error
+          ? createError.message
+          : "تعذر إنشاء العميل.",
+      );
+    } finally {
+      setCustomerSaving(false);
+    }
+  }
+  async function handleIssueInvoice() {
+    if (!user || issuing) return;
+    setIssuing(true);
+    try {
+      const bill = await issueInvoice({
+        sellerId: user.id,
+        customerId: customerId || null,
+        items,
+        payments: payments.map(
+          (payment): Payment => ({
+            method: payment.method,
+            amount: Number(payment.amount) || 0,
+          }),
+        ),
+        discountAmount,
+        discountApprovalToken,
+        warranty,
+        notes,
+      });
+      setPaymentStep(false);
+      try {
+        setIssuedReceipt(await getBillDetails(bill.id));
+      } catch {
+        navigate("/Bills", {
+          state: { issuedInvoiceNumber: bill.id, printUnavailable: true },
+        });
+      }
+    } catch (issueError) {
+      setError(
+        issueError instanceof Error
+          ? issueError.message
+          : "تعذر إصدار الفاتورة.",
+      );
+      try {
+        setProducts(await getProducts());
+      } catch {
+        /* Keep the original API error visible. */
+      }
+    } finally {
+      setIssuing(false);
+    }
+  }
+
+  return {
+    navigate,
+    products,
+    customers,
+    loading,
+    search,
+    setSearch,
+    items,
+    setItems,
+    paymentStep,
+    setPaymentStep,
+    issuing,
+    payments,
+    setPayments,
+    error,
+    setError,
+    customerId,
+    setCustomerId,
+    discountAmount,
+    setDiscountAmount,
+    discountModalOpen,
+    setDiscountModalOpen,
+    discountError,
+    setDiscountError,
+    customerModalOpen,
+    setCustomerModalOpen,
+    customerSaving,
+    issuedReceipt,
+    subtotal,
+    total,
+    paid,
+    remaining,
+    invalidDiscount,
+    invalidPayments,
+    warranty,
+    notes,
+    setWarranty,
+    setNotes,
+    isDiscountApproved,
+    selectedQuantities,
+    matchingProducts,
+    addProduct,
+    changeQuantity,
+    clearInvoice,
+    startPayment,
+    handleApproveDiscount,
+    handleCreateCustomer,
+    handleIssueInvoice,
+    invalidateDiscountApproval,
+  };
+}

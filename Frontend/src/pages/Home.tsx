@@ -1,14 +1,4 @@
-import { useEffect, useState } from "react";
-import { getDashboardData } from "../api/client";
-import type { InvoiceSummary, Product } from "../data/invoiceStore";
-
-type Dashboard = {
-  invoices: InvoiceSummary[];
-  products: Product[];
-  revenue: number;
-  outstanding: number;
-  lowStock: Product[];
-};
+import { useHomePage } from "../hooks/useHomePage";
 const money = new Intl.NumberFormat("ar-EG", {
   style: "currency",
   currency: "EGP",
@@ -16,19 +6,7 @@ const money = new Intl.NumberFormat("ar-EG", {
 });
 
 export default function Home() {
-  const [data, setData] = useState<Dashboard>();
-  const [error, setError] = useState("");
-  useEffect(() => {
-    getDashboardData()
-      .then(setData)
-      .catch((failure: unknown) =>
-        setError(
-          failure instanceof Error
-            ? failure.message
-            : "تعذر تحميل ملخص المتجر.",
-        ),
-      );
-  }, []);
+  const { data, error } = useHomePage();
   return (
     <main
       className="page flex min-h-0 flex-col gap-4 overflow-hidden"

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
-import type { getBillDetails } from "../api/client";
+import type { getBillDetails } from "../services/billingService";
 import type { Customer } from "../data/invoiceStore";
 import "./InvoiceReceipt.css";
 

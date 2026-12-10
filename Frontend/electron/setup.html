@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>إعداد Sendal</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#182230;font-family:Segoe UI,Tahoma,sans-serif;display:grid;place-items:center;min-height:100vh}.card{width:min(540px,calc(100% - 32px));background:#fff;border:1px solid #e1e7ef;border-radius:18px;padding:30px;box-shadow:0 12px 36px #17263b12}h1{margin:0 0 8px;font-size:25px}.muted{color:#667085;line-height:1.7;margin:0 0 22px}.source{direction:ltr;text-align:left;word-break:break-all;background:#f8fafc;border-radius:8px;padding:10px 12px;color:#475467;font:12px Consolas,monospace;margin:0 0 16px}.status{border-radius:10px;background:#f8fafc;padding:13px 14px;min-height:50px;line-height:1.65;color:#475467;white-space:pre-wrap}.status.good{color:#067647;background:#ecfdf3}.status.bad{color:#b42318;background:#fef3f2}.actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}.actions.single{grid-template-columns:1fr}button{min-height:46px;border:0;border-radius:9px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}.primary{background:#ff8a12;color:#fff}.secondary{background:#fff7ed;color:#b45309}.mutedButton{background:#eef2f6;color:#344054}.hidden{display:none!important}.busy{opacity:.65;pointer-events:none}.note{font-size:12px;color:#667085;line-height:1.65;margin:18px 0 0}
+  </style>
+</head>
+<body>
+  <main class="card" id="card">
+    <h1>إعداد Sendal لأول مرة</h1>
+    <p class="muted">يفحص Sendal وجود قاعدة SQLite سابقة. إذا وجد قاعدة متوافقة، يمكنك استيراد بياناتها أو بدء قاعدة جديدة. ملف المصدر لا يتغير أثناء الاستيراد.</p>
+    <p class="source" id="source"></p>
+    <p class="status" id="status" role="status" aria-live="polite">جارٍ فحص قاعدة البيانات السابقة...</p>
+    <div class="actions hidden" id="found-actions">
+      <button class="primary" id="import" type="button">استيراد البيانات الحالية</button>
+      <button class="secondary" id="fresh-found" type="button">بدء قاعدة جديدة</button>
+    </div>
+    <div class="actions single hidden" id="missing-actions">
+      <button class="primary" id="fresh-missing" type="button">إنشاء قاعدة جديدة</button>
+    </div>
+    <div class="actions single hidden" id="retry-actions">
+      <button class="mutedButton" id="retry" type="button">إعادة الفحص</button>
+    </div>
+    <p class="note">مكان قاعدة البيانات القديمة: ‎%APPDATA%\Sendal\sendal.sqlite. تُحفظ قاعدة Sendal الجديدة في ‎%APPDATA%\Sendal Business Management\sendal.sqlite وتبقى بعد إغلاق البرنامج أو تحديثه.</p>
+  </main>
+  <script>
+    const card = document.getElementById('card');
+    const status = document.getElementById('status');
+    const foundActions = document.getElementById('found-actions');
+    const missingActions = document.getElementById('missing-actions');
+    const retryActions = document.getElementById('retry-actions');
+    const hideChoices = () => [foundActions, missingActions, retryActions].forEach((element) => element.classList.add('hidden'));
+    const busy = (message) => { card.classList.add('busy'); status.className = 'status'; status.textContent = message; hideChoices(); };
+    async function inspect() {
+      busy('جارٍ فحص قاعدة البيانات السابقة...');
+      try {
+        const result = await window.sendalSetup.inspectOldDatabase();
+        document.getElementById('source').textContent = result.sourcePath;
+        if (result.compatible) {
+          status.className = 'status good';
+          status.textContent = 'تم العثور على قاعدة Sendal متوافقة. اختر استيراد البيانات أو إنشاء قاعدة جديدة.';
+          foundActions.classList.remove('hidden');
+        } else {
+          status.className = result.exists ? 'status bad' : 'status';
+          status.textContent = result.reason || 'لم يتم العثور على قاعدة قديمة في المسار المحدد. يمكنك بدء قاعدة جديدة أو إعادة الفحص.';
+          missingActions.classList.remove('hidden');
+          retryActions.classList.remove('hidden');
+        }
+      } catch (error) {
+        status.className = 'status bad';
+        status.textContent = error.message;
+        missingActions.classList.remove('hidden');
+        retryActions.classList.remove('hidden');
+      } finally { card.classList.remove('busy'); }
+    }
+    async function choose(action) {
+      const message = action === 'import' ? 'جارٍ استيراد البيانات والتحقق منها...' : 'جارٍ إنشاء قاعدة جديدة وإضافة البيانات التجريبية...';
+      busy(message);
+      try { await window.sendalSetup.chooseDatabase(action); }
+      catch (error) { await inspect(); status.className = 'status bad'; status.textContent = error.message; card.classList.remove('busy'); }
+    }
+    document.getElementById('import').addEventListener('click', () => choose('import'));
+    document.getElementById('fresh-found').addEventListener('click', () => choose('fresh'));
+    document.getElementById('fresh-missing').addEventListener('click', () => choose('fresh'));
+    document.getElementById('retry').addEventListener('click', inspect);
+    inspect();
+  </script>
+</body>
+</html>

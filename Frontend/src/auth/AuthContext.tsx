@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import type { ApiUser } from "../api/client";
+import type { ApiUser } from "../api/contracts";
 
 type AuthContextValue = { user: ApiUser | null; login: (user: ApiUser, token: string, remember: boolean) => void; logout: () => void };
 const AuthContext = createContext<AuthContextValue | null>(null);

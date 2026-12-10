@@ -1,59 +1,37 @@
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
-import { fork } from "node:child_process";
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, utilityProcess } from "electron";
 import { createServer as createHttpServer } from "node:http";
-import { createServer as createNetServer } from "node:net";
-import { createReadStream } from "node:fs";
-import { copyFile, mkdir, stat } from "node:fs/promises";
+import { createReadStream, mkdirSync } from "node:fs";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const appDirectory = app.getAppPath();
-const contentTypes = {
-  ".css": "text/css; charset=utf-8",
-  ".html": "text/html; charset=utf-8",
-  ".ico": "image/x-icon",
-  ".jpeg": "image/jpeg",
-  ".jpg": "image/jpeg",
-  ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".png": "image/png",
-  ".svg": "image/svg+xml",
-  ".webp": "image/webp",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-};
+const contentTypes = { ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".ico": "image/x-icon", ".jpeg": "image/jpeg", ".jpg": "image/jpeg", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff": "font/woff", ".woff2": "font/woff2" };
+const windowsAppData = app.getPath("appData");
+const sendalUserData = path.join(windowsAppData, "Sendal Business Management");
+mkdirSync(sendalUserData, { recursive: true });
+app.setPath("userData", sendalUserData);
+const backendDirectory = app.isPackaged
+  ? path.join(process.resourcesPath, "backend")
+  : path.resolve(currentDirectory, "../.desktop-backend");
+const activeDatabasePath = path.join(app.getPath("userData"), "sendal.sqlite");
+const legacyDatabasePath = path.join(windowsAppData, "Sendal", "sendal.sqlite");
+const secureConfigPath = path.join(app.getPath("userData"), "application.secure");
 
-let apiProcess;
 let webServer;
-let quitting = false;
-
-function findAvailablePort() {
-  return new Promise((resolve, reject) => {
-    const server = createNetServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      if (!address || typeof address === "string") {
-        server.close();
-        reject(new Error("تعذر تحديد منفذ محلي للتطبيق."));
-        return;
-      }
-      const { port } = address;
-      server.close((error) => error ? reject(error) : resolve(port));
-    });
-  });
-}
+let apiProcess;
+let setupWindow;
+let mainWindow;
+let apiBase;
+let jwtSecret;
 
 function createFrontendServer(outputDirectory) {
   return createHttpServer(async (request, response) => {
     let requestedPath;
-    try {
-      requestedPath = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
-    } catch {
-      response.writeHead(400).end("Bad request");
-      return;
-    }
+    try { requestedPath = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname); }
+    catch { response.writeHead(400).end("Bad request"); return; }
     const candidate = path.resolve(outputDirectory, `.${requestedPath}`);
     const relativePath = path.relative(outputDirectory, candidate);
     const insideOutput = relativePath !== ".." && !relativePath.startsWith(`..${path.sep}`) && !path.isAbsolute(relativePath);
@@ -61,121 +39,217 @@ function createFrontendServer(outputDirectory) {
     try {
       if ((await stat(filePath)).isDirectory()) filePath = path.join(filePath, "index.html");
       await stat(filePath);
-    } catch {
-      filePath = path.join(outputDirectory, "index.html");
-    }
+    } catch { filePath = path.join(outputDirectory, "index.html"); }
     response.writeHead(200, { "Content-Type": contentTypes[path.extname(filePath).toLowerCase()] ?? "application/octet-stream" });
     createReadStream(filePath).pipe(response);
   });
 }
 
-async function waitForApi(port) {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    if (apiProcess?.exitCode !== null && apiProcess?.exitCode !== undefined) {
-      throw new Error("توقف خادم البيانات أثناء بدء التطبيق.");
-    }
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(800) });
-      if (response.ok) return;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
+async function runDatabaseCommand(action, sourcePath = legacyDatabasePath) {
+  const databaseTool = path.join(backendDirectory, "src", "db", "desktop-database.js");
+  const databaseRunner = path.join(currentDirectory, "database-runner.cjs");
+  const stagingPath = `${activeDatabasePath}.initializing`;
+  if (action !== "inspect") {
+    await stat(activeDatabasePath).then(() => { throw new Error("قاعدة Sendal مهيأة بالفعل."); }).catch((error) => {
+      if (error?.code !== "ENOENT") throw error;
+    });
+    await rm(stagingPath, { force: true }).catch(() => {});
+    await rm(`${stagingPath}-wal`, { force: true }).catch(() => {});
+    await rm(`${stagingPath}-shm`, { force: true }).catch(() => {});
   }
-  throw new Error("لم يبدأ خادم البيانات. أغلق التطبيقات الأخرى وحاول مرة أخرى.");
+  return new Promise((resolve, reject) => {
+    const child = utilityProcess.fork(databaseRunner, [databaseTool, action, sourcePath], {
+      cwd: backendDirectory,
+      env: { ...process.env, DATABASE_PATH: action === "inspect" ? ":memory:" : stagingPath, SENDAL_DESKTOP_DATABASE_TOOL: "1" },
+      stdio: "pipe",
+      serviceName: "Sendal database setup",
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (data) => { stdout += data; });
+    child.stderr.setEncoding("utf8").on("data", (data) => { stderr += data; });
+    child.once("error", (_type, _location, report) => reject(new Error(report || "تعذر تشغيل أداة قاعدة البيانات.")));
+    child.once("exit", async (code) => {
+      if (code !== 0) {
+        reject(new Error(stderr.trim() || stdout.trim() || "تعذر إعداد قاعدة البيانات."));
+        return;
+      }
+      try {
+        const result = JSON.parse(stdout);
+        if (action !== "inspect") {
+          await mkdir(path.dirname(activeDatabasePath), { recursive: true });
+          await rename(stagingPath, activeDatabasePath);
+        }
+        resolve(result);
+      } catch (error) {
+        if (action !== "inspect") {
+          await rm(stagingPath, { force: true }).catch(() => {});
+          await rm(`${stagingPath}-wal`, { force: true }).catch(() => {});
+          await rm(`${stagingPath}-shm`, { force: true }).catch(() => {});
+        }
+        reject(error);
+      }
+    });
+  });
+}
+
+async function getJwtSecret() {
+  if (jwtSecret) return jwtSecret;
+  try {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error("حماية إعدادات التطبيق غير متاحة على هذا الجهاز.");
+    const stored = safeStorage.decryptString(await readFile(secureConfigPath));
+    jwtSecret = JSON.parse(stored).jwtSecret;
+    if (jwtSecret) return jwtSecret;
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  jwtSecret = randomBytes(48).toString("base64url");
+  if (safeStorage.isEncryptionAvailable()) {
+    await mkdir(path.dirname(secureConfigPath), { recursive: true });
+    await writeFile(secureConfigPath, safeStorage.encryptString(JSON.stringify({ jwtSecret })), { mode: 0o600 });
+  }
+  return jwtSecret;
+}
+
+async function startLocalApi() {
+  if (apiProcess) return apiBase;
+  const scriptPath = path.join(backendDirectory, "src", "server.js");
+  let launchError;
+  let childExited = false;
+  const child = utilityProcess.fork(scriptPath, [], {
+    cwd: backendDirectory,
+    env: { ...process.env, DATABASE_PATH: activeDatabasePath, JWT_SECRET: await getJwtSecret(), PORT: "3001", FRONTEND_ORIGIN: "" },
+    stdio: "ignore",
+    serviceName: "Sendal API",
+  });
+  apiProcess = child;
+  child.once("error", (_type, _location, report) => { launchError = new Error(report || "تعذر تشغيل خادم Sendal."); });
+  child.once("exit", () => { childExited = true; if (apiProcess === child) apiProcess = undefined; });
+  apiBase = "http://127.0.0.1:3001/api";
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (launchError || childExited) break;
+    try {
+      const response = await fetch(`${apiBase}/health`, { signal: AbortSignal.timeout(500) });
+      const health = await response.json();
+      if (response.ok && health.status === "ok" && health.mode === "sqlite") return apiBase;
+    } catch { /* Wait for the local API process to finish starting. */ }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  if (apiProcess === child) apiProcess = undefined;
+  child.kill();
+  throw new Error("تعذر تشغيل خادم Sendal على المنفذ 3001. تأكد من عدم استخدامه بواسطة برنامج آخر ثم أعد المحاولة.");
+}
+
+async function openMainWindow(frontendPort) {
+  mainWindow = new BrowserWindow({
+    width: 1440, height: 920, minWidth: 980, minHeight: 680, show: false, autoHideMenuBar: true,
+    webPreferences: { additionalArguments: [`--sendal-api=${apiBase}`], contextIsolation: true, nodeIntegration: false, preload: path.join(currentDirectory, "preload.cjs"), sandbox: true },
+  });
+  ipcMain.handle("sendal:print-invoice", (event, contentHeight) => {
+    if (event.sender !== mainWindow.webContents) throw new Error("طلب طباعة غير مصرح به.");
+    const heightMicrons = Math.min(2_000_000, Math.max(60_000, Math.ceil((Number(contentHeight) * 25_400) / 96) + 6_000));
+    return new Promise((resolve, reject) => mainWindow.webContents.print({ silent: false, printBackground: true, margins: { marginType: "none" }, pageSize: { width: 80_000, height: heightMicrons } }, (success, reason) => success ? resolve() : reject(new Error(reason || "تعذرت طباعة الإيصال."))));
+  });
+  mainWindow.once("ready-to-show", () => mainWindow.show());
+  await mainWindow.loadURL(`http://127.0.0.1:${webServer.address().port}`);
+  setupWindow?.close();
+  setupWindow = undefined;
+}
+
+async function completeDatabaseSetup(action) {
+  if (action !== "fresh" && action !== "import") throw new Error("اختيار قاعدة البيانات غير صالح.");
+  if (action === "import") {
+    const source = await runDatabaseCommand("inspect", legacyDatabasePath);
+    if (!source.compatible) throw new Error(source.reason || "لم يتم العثور على قاعدة Sendal متوافقة.");
+    if (path.resolve(legacyDatabasePath).toLowerCase() === path.resolve(activeDatabasePath).toLowerCase()) throw new Error("ملف المصدر هو نفسه ملف قاعدة Sendal الجديدة.");
+  }
+  await runDatabaseCommand(action, legacyDatabasePath);
+  await startLocalApi();
+  const address = webServer.address();
+  if (!address || typeof address === "string") throw new Error("تعذر تشغيل واجهة التطبيق.");
+  await openMainWindow(address.port);
+}
+
+async function openSetupWindow() {
+  setupWindow = new BrowserWindow({ width: 620, height: 600, resizable: false, show: false, autoHideMenuBar: true, title: "إعداد Sendal", webPreferences: { preload: path.join(currentDirectory, "setup-preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  ipcMain.handle("sendal:inspect-old-database", (event) => {
+    if (event.sender !== setupWindow?.webContents) throw new Error("طلب غير مصرح به.");
+    return runDatabaseCommand("inspect", legacyDatabasePath);
+  });
+  ipcMain.handle("sendal:choose-database", async (event, action) => {
+    if (event.sender !== setupWindow?.webContents) throw new Error("طلب غير مصرح به.");
+    try { return await completeDatabaseSetup(action); }
+    catch (error) { throw new Error(error instanceof Error ? error.message : "تعذر إعداد قاعدة البيانات."); }
+  });
+  setupWindow.once("ready-to-show", () => setupWindow?.show());
+  await setupWindow.loadFile(path.join(currentDirectory, "setup.html"));
 }
 
 async function startApplication() {
-  const packaged = app.isPackaged;
-  const apiDirectory = packaged ? path.join(process.resourcesPath, "mock-api") : path.resolve(currentDirectory, "..", "mock-api");
-  const databasePath = path.join(app.getPath("userData"), "db.json");
-  await mkdir(path.dirname(databasePath), { recursive: true });
-  try {
-    await stat(databasePath);
-  } catch {
-    await copyFile(path.join(apiDirectory, "db.json"), databasePath);
-  }
-
-  const apiPort = await findAvailablePort();
-  const serverPath = path.join(apiDirectory, "server.mjs");
-  apiProcess = fork(serverPath, [], {
-    execPath: process.execPath,
-    env: {
-      ...process.env,
-      ELECTRON_RUN_AS_NODE: "1",
-      MOCK_API_DB_PATH: databasePath,
-      MOCK_API_HOST: "127.0.0.1",
-      MOCK_API_PORT: String(apiPort),
-    },
-    stdio: "ignore",
-    windowsHide: true,
-  });
-  await waitForApi(apiPort);
-
+  if (process.argv.includes("--sqlite-smoke")) return runElectronSQLiteSmoke();
   const outputDirectory = path.join(appDirectory, "dist");
   webServer = createFrontendServer(outputDirectory);
-  await new Promise((resolve, reject) => {
-    webServer.once("error", reject);
-    webServer.listen(0, "127.0.0.1", resolve);
-  });
-  const webAddress = webServer.address();
-  if (!webAddress || typeof webAddress === "string") throw new Error("تعذر تشغيل واجهة التطبيق.");
+  await new Promise((resolve, reject) => { webServer.once("error", reject); webServer.listen(0, "127.0.0.1", resolve); });
 
-  const window = new BrowserWindow({
-    width: 1440,
-    height: 920,
-    minWidth: 980,
-    minHeight: 680,
-    show: false,
-    autoHideMenuBar: true,
-    webPreferences: {
-      additionalArguments: [`--sendal-api=http://127.0.0.1:${apiPort}/api`],
-      contextIsolation: true,
-      nodeIntegration: false,
-      preload: path.join(currentDirectory, "preload.cjs"),
-      sandbox: true,
-    },
+  try {
+    await stat(activeDatabasePath);
+    await startLocalApi();
+    await openMainWindow(webServer.address().port);
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+    await openSetupWindow();
+  }
+}
+
+async function runElectronSQLiteSmoke() {
+  const smokePath = path.join(app.getPath("temp"), `sendal-electron-smoke-${randomBytes(8).toString("hex")}.sqlite`);
+  const helperPath = path.join(backendDirectory, "src", "db", "desktop-database.js");
+  const child = utilityProcess.fork(path.join(currentDirectory, "database-runner.cjs"), [helperPath, "fresh", legacyDatabasePath], {
+    cwd: backendDirectory,
+    env: { ...process.env, DATABASE_PATH: smokePath, SENDAL_DESKTOP_DATABASE_TOOL: "1" },
+    stdio: "pipe",
+    serviceName: "Sendal SQLite smoke test",
   });
-  ipcMain.handle("sendal:print-invoice", (event, contentHeight) => {
-    if (event.sender !== window.webContents) throw new Error("طلب طباعة غير مصرح به.");
-    const heightMicrons = Math.min(
-      2_000_000,
-      Math.max(60_000, Math.ceil((Number(contentHeight) * 25_400) / 96) + 6_000),
-    );
-    return new Promise((resolve, reject) => {
-      window.webContents.print(
-        {
-          silent: false,
-          printBackground: true,
-          margins: { marginType: "none" },
-          pageSize: { width: 80_000, height: heightMicrons },
-        },
-        (success, failureReason) => {
-          if (success) resolve();
-          else reject(new Error(failureReason || "تعذرت طباعة الإيصال."));
-        },
-      );
+  let stdout = "";
+  let stderr = "";
+  child.stdout?.setEncoding("utf8").on("data", (value) => { stdout += value; });
+  child.stderr?.setEncoding("utf8").on("data", (value) => { stderr += value; });
+  const code = await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      child.kill();
+      reject(new Error("انتهت مهلة تشغيل SQLite داخل Electron."));
+    }, 15_000);
+    child.once("error", (_type, _location, report) => {
+      clearTimeout(timeout);
+      reject(new Error(report || "تعذر تشغيل عملية SQLite في Electron."));
     });
+    child.once("exit", (exitCode) => {
+      clearTimeout(timeout);
+      resolve(exitCode);
+    });
+  }).catch((error) => {
+    stderr ||= error instanceof Error ? error.message : "تعذر تشغيل SQLite داخل Electron.";
+    return -1;
   });
-  window.once("ready-to-show", () => window.show());
-  await window.loadURL(`http://127.0.0.1:${webAddress.port}`);
+  await rm(smokePath, { force: true }).catch(() => {});
+  await rm(`${smokePath}-wal`, { force: true }).catch(() => {});
+  await rm(`${smokePath}-shm`, { force: true }).catch(() => {});
+  if (code !== 0 || !stdout.includes('"ok":true')) {
+    console.error(`SQLite utility exit=${String(code)} stdout=${stdout} stderr=${stderr}`);
+    app.exit(1);
+    return;
+  }
+  app.exit(0);
 }
 
 const hasLock = app.requestSingleInstanceLock();
-if (!hasLock) {
-  app.quit();
-} else {
+if (!hasLock) app.quit();
+else {
   app.on("second-instance", () => BrowserWindow.getAllWindows()[0]?.focus());
   app.whenReady().then(startApplication).catch(async (error) => {
     await dialog.showMessageBox({ type: "error", title: "تعذر تشغيل Sendal", message: error instanceof Error ? error.message : "حدث خطأ غير متوقع أثناء التشغيل." });
     app.quit();
   });
   app.on("window-all-closed", () => app.quit());
-  app.on("before-quit", () => {
-    quitting = true;
-    apiProcess?.kill();
-    webServer?.close();
-  });
-  app.on("will-quit", () => {
-    if (!quitting) apiProcess?.kill();
-  });
+  app.on("before-quit", () => { webServer?.close(); apiProcess?.kill(); });
 }

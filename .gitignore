@@ -1,0 +1,9 @@
+**/node_modules/
+Backend/data/*.sqlite
+Backend/data/*.sqlite-shm
+Backend/data/*.sqlite-wal
+Frontend/.desktop-backend/
+Frontend/dist/
+Frontend/release/
+Frontend/.vite/
+Frontend/.tsbuildinfo
