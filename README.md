@@ -1,99 +1,71 @@
-# Sendal Business Management System
+# Sendal | سندال
 
-Sendal is a single-computer store management application. It combines a React and TypeScript frontend, an Express API, and a local SQLite database. The Windows desktop app packages the frontend and API together, so it does not require a separately installed database server.
+**A simpler way to manage daily store operations.** Sendal brings sales, invoices, payments, inventory, and customer records together in one Windows desktop app for small mobile and retail shops.
 
-Current application version: **1.0.0**. See the [changelog](CHANGELOG.md) for this release’s highlights.
+**طريقة أبسط لإدارة شغل المتجر اليومي.** يجمع سندال المبيعات والفواتير والمدفوعات والمخزون وبيانات العملاء في برنامج واحد لويندوز، مناسب لمحلات الموبايل والتجزئة الصغيرة.
 
-## Project structure
 
-```text
-Backend/    Express API, SQLite schema, migrations, seed data, and tests
-Frontend/   React UI, API client, Electron desktop app, and installer scripts
-Docs/       Project documentation and diagrams
-```
 
-## Run in development
+[![Watch the video](Docs/Sendal-Preview.png)](https://youtu.be/GeRlWuQ6QsI)
 
-Install and start the API in one terminal:
+## What Sendal helps you do
 
-```powershell
-cd Backend
-npm install
-npm run db:setup
-npm run dev
-```
+Sendal is designed to help a shop keep its everyday work organized from one computer.
 
-The API listens at `http://localhost:3001/api`. Its development database defaults to `Backend/data/sendal.sqlite`. On a new database, setup applies migrations and inserts demo data. The demo accounts are `admin / demo123` and `noah / demo123`. Each bill has a user-facing sequential invoice number separate from its internal database ID.
+- **Sell and issue invoices** with a clear invoice number, item quantities, prices, and optional customer details.
+- **Record payments** in cash, by wallet, card, or bank transfer, including partial payments and balances still due.
+- **Keep inventory current** with product and category records, prices, stock changes, and low-stock reminders.
+- **Follow up with customers** by viewing their invoices, remaining balances, and payment history.
+- **Track cash expenses** and see the current cash-drawer balance.
+- **Manage staff access** with seller and admin accounts.
 
-In a second terminal, start the browser frontend:
+### ما الذي يساعدك سندال على إنجازه؟
 
-```powershell
-cd Frontend
-npm install
-npm run dev
-```
+يساعد سندال المتجر على تنظيم شغله اليومي من جهاز واحد.
 
-Open the Vite URL shown in the terminal (usually `http://localhost:5173`). The frontend proxies `/api` requests to the local API. For a new database location, set `DATABASE_PATH` before starting the API; see [Backend/README.md](Backend/README.md).
+- **البيع وإصدار الفواتير** برقم فاتورة واضح، مع الكميات والأسعار وبيانات العميل الاختيارية.
+- **تسجيل المدفوعات** نقدًا أو بالمحفظة أو البطاقة أو التحويل البنكي، مع دعم الدفع الجزئي ومتابعة المتبقي.
+- **تحديث المخزون** بإدارة المنتجات والتصنيفات والأسعار وحركات الكميات والتنبيه عند انخفاض المخزون.
+- **متابعة العملاء** من خلال فواتيرهم والأرصدة المتبقية وسجل المدفوعات.
+- **تسجيل المصروفات النقدية** ومتابعة رصيد درج النقدية.
+- **تنظيم صلاحيات العاملين** من خلال حسابات للبائع والمدير.
 
-## Windows desktop app
+## A typical store workflow
 
-To run the desktop app during development:
+1. Check product availability and prices.
+2. Add products and quantities to a new invoice.
+3. Select a customer if needed, then record one or more payment methods.
+4. Issue and print the invoice.
+5. Review recent sales, outstanding balances, and low-stock items from the dashboard.
 
-```powershell
-cd Frontend
-npm install
-npm run desktop:dev
-```
+### مثال على سير العمل في المتجر
 
-To create the Windows installer:
+1. راجع توافر المنتجات وأسعارها.
+2. أضف المنتجات والكميات إلى فاتورة جديدة.
+3. اختر العميل عند الحاجة، ثم سجّل طريقة دفع واحدة أو أكثر.
+4. أصدر الفاتورة واطبعها.
+5. تابع المبيعات والأرصدة المتبقية والمنتجات منخفضة المخزون من لوحة الرئيسية.
 
-```powershell
-npm run dist:windows
-```
+## Local setup and data
 
-The installer is written to `Frontend/release/`. The desktop app starts its bundled API automatically.
+The app comes for Windows desktop  includes integrated database. It stores the active database on the same computer, so a separate database server is not needed.
 
-### First launch and database files
+On first launch, Sendal checks for an existing compatible Sendal database. You can import that data or start with a fresh database.
 
-On first launch, Sendal checks for a previous database at:
+### التشغيل المحلي والبيانات
 
-```text
-%APPDATA%\Sendal\sendal.sqlite
-```
+يأتي برنامج لويندوز مع واجهة التطبيق وخادم البيانات مدمج. تُحفظ بيانات المتجر على الجهاز نفسه، ولا تحتاج إلى تثبيت خادم قاعدة بيانات منفصل.
 
-If the file has a compatible Sendal schema, the setup screen offers **Import existing data** or **Start fresh**. Import reads the source without modifying it, copies the data to a temporary database, and activates that copy only after validation succeeds. Starting fresh leaves the old file untouched and creates a database with demo data. If the old file is missing or incompatible, the setup screen explains why and allows a retry or fresh setup.
+عند أول تشغيل يفحص سندال وجود قاعدة سندال سابقة يمكنك استيراد بياناتها أو بدء قاعدة جديدة.
 
-The active desktop database is stored separately from the installation:
 
-```text
-%APPDATA%\Sendal Business Management\sendal.sqlite
-```
+## Developer guides
 
-It remains available after application upgrades. To make a manual backup, close Sendal first and copy this file to another location. Keep the old import source until you have verified the imported data.
+- [Start and install the project](Docs/Start%20and%20install%20project.md)
+- [Backend setup, API, database, and tests](Backend/README.md)
+- [Frontend development and Windows packaging](Frontend/README.md)
 
-## Tests and checks
-
-Backend tests use temporary SQLite files and do not need a database server:
-
-```powershell
-cd Backend
-npm test
-npm run test:integration
-```
-
-Frontend checks:
-
-```powershell
-cd Frontend
-npm run lint
-npx tsc -b
-npm test
-npm run build
-```
-
-The Windows packaging command also checks the bundled SQLite native module in Electron before building the installer.
-
-## More documentation
-
-- [Backend setup, API structure, tests, and backups](Backend/README.md)
-- [Frontend architecture and desktop packaging](Frontend/README.md)
+### أدلة المطورين
+- [البدء وتثبيت المشروع](Docs/Start%20and%20install%20project.md)
+- [إعداد Backend وواجهات API وقاعدة البيانات والاختبارات](Backend/README.md)
+- [تطوير Frontend وتجهيز إصدار ويندوز](Frontend/README.md)

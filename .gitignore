@@ -7,3 +7,4 @@ Frontend/dist/
 Frontend/release/
 Frontend/.vite/
 Frontend/.tsbuildinfo
+*.mp4
