@@ -12,6 +12,7 @@ function fakeRepository() {
     cashMoves: [],
     cashBalance: 0,
     status: [],
+    nextInvoiceNumber: 1,
   };
   const ops = {
     customerExists: async () => true,
@@ -21,9 +22,11 @@ function fakeRepository() {
       stock: state.stock,
       price: 100,
     }),
+    nextInvoiceNumber: async () => state.nextInvoiceNumber++,
     createBill: async (row) => {
-      state.bills.push(row);
-      return row;
+      const saved = { ...row, invoice_number: row.invoiceNumber };
+      state.bills.push(saved);
+      return saved;
     },
     createSoldItem: async (row) => state.sold.push(row),
     decreaseStock: async (_id, quantity) => {
@@ -38,7 +41,7 @@ function fakeRepository() {
     increaseDrawer: async (amount) => {
       state.cashBalance += amount;
     },
-    lockBill: async (id) => state.bills.find((bill) => bill.id === id),
+    lockBillByNumber: async (invoiceNumber) => state.bills.find((bill) => bill.invoice_number === invoiceNumber),
     paidForBill: async (id) =>
       state.payments
         .filter((payment) => payment.billId === id)
@@ -49,7 +52,7 @@ function fakeRepository() {
     decreaseDrawer: async (amount) => {
       state.cashBalance -= amount;
     },
-    getBill: async (id) => state.bills.find((bill) => bill.id === id),
+    getBillByNumber: async (invoiceNumber) => state.bills.find((bill) => bill.invoice_number === invoiceNumber),
     deleteBill: async () => null,
   };
   return {
@@ -75,6 +78,7 @@ test("issues an invoice with an atomic stock movement and cash payment", async (
   );
   assert.equal(bill.status, "partial");
   assert.equal(bill.amount, 200);
+  assert.equal(bill.invoice_number, 1);
   assert.equal(state.stock, 3);
   assert.equal(state.sold.length, 1);
   assert.equal(state.stockMoves[0].type, "out");
@@ -129,17 +133,17 @@ test("rejects stale prices, insufficient stock, and unapproved discounts before 
 test("rejects an overpayment and records a valid later cash payment", async () => {
   const { state, repository } = fakeRepository();
   const service = createBillingService(repository);
-  state.bills.push({ id: "bill-1", amount: 100, status: "unpaid" });
+  state.bills.push({ id: "bill-1", invoice_number: 1, amount: 100, status: "unpaid" });
   await assert.rejects(
     service.addBillPayment(
-      "bill-1",
+      "1",
       { amount: 101, payment_method: "cash" },
       { id: "seller-1" },
     ),
     { status: 400 },
   );
   await service.addBillPayment(
-    "bill-1",
+    "1",
     { amount: 60, payment_method: "cash" },
     { id: "seller-1" },
   );

@@ -47,7 +47,7 @@ export default function Bills() {
           </span>
           <div>
             <strong>تم إصدار الفاتورة بنجاح</strong>
-            <span>رقم الفاتورة {state.issuedInvoiceNumber}</span>
+            <span>رقم الفاتورة #{String(state.issuedInvoiceNumber).padStart(5, "0")}</span>
           </div>
           <button
             type="button"

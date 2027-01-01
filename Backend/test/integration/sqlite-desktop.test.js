@@ -81,6 +81,7 @@ describe('SQLite first-run database setup', () => {
         assert.equal(target.prepare(`SELECT COUNT(*) AS count FROM "${table}"`).get().count, 1, table);
       }
       assert.equal(target.prepare('SELECT amount FROM bill WHERE id=?').get('b-1').amount, 200);
+      assert.equal(target.prepare('SELECT invoice_number FROM bill WHERE id=?').get('b-1').invoice_number, 1);
       assert.equal(target.prepare('SELECT last_cash_movement FROM cash_drawer WHERE id=?').get('drawer-1').last_cash_movement, 'cash-1');
       assert.equal(target.prepare('SELECT value FROM app_metadata WHERE key=?').get('demo_seed_data').value, 'imported');
       assert.equal(target.prepare('SELECT COUNT(*) AS count FROM "user" WHERE username=?').get('admin').count, 0);

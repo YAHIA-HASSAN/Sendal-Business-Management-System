@@ -162,7 +162,7 @@ export default function Customers() {
                     <tbody>
                       {billRows.map((bill) => (
                         <tr key={bill.id} className="border-t border-slate-100">
-                          <td className="p-3">#{bill.number}</td>
+                          <td className="p-3">#{String(bill.number).padStart(5, "0")}</td>
                           <td className="p-3">{bill.issueDate}</td>
                           <td className="p-3">{money.format(bill.amount)}</td>
                           <td className="p-3">
@@ -275,7 +275,7 @@ export default function Customers() {
             dir="rtl"
             onSubmit={payBill}
           >
-            <h2 className="m-0">تسجيل دفعة للفاتورة #{payingBill.number}</h2>
+            <h2 className="m-0">تسجيل دفعة للفاتورة #{String(payingBill.number).padStart(5, "0")}</h2>
             <p className="m-0 text-sm text-slate-500">
               المتبقي {money.format(payingBill.remaining)}
             </p>

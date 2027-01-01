@@ -100,7 +100,7 @@ export function useCustomersPage() {
   }
   async function openBill(bill: InvoiceSummary) {
     try {
-      setDetails(await loadBillDetails(bill.id));
+      setDetails(await loadBillDetails(bill.number));
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر تحميل الفاتورة.");
     }
@@ -110,15 +110,15 @@ export function useCustomersPage() {
     if (!payingBill || !user) return;
     const f = new FormData(event.currentTarget);
     try {
-      await saveBillPayment(payingBill.id, {
+      await saveBillPayment(payingBill.number, {
         amount: Number(f.get("amount")),
         paymentMethod: String(f.get("method")),
         userId: user.id,
       });
       setPayingBill(undefined);
       setBills(await getInvoicesForCustomer(selectedId));
-      if (details?.bill.id === payingBill.id)
-        setDetails(await loadBillDetails(payingBill.id));
+      if (details?.bill.invoice_number === payingBill.number)
+        setDetails(await loadBillDetails(payingBill.number));
     } catch (e) {
       setError(e instanceof Error ? e.message : "تعذر تسجيل الدفعة.");
     }

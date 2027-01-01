@@ -39,6 +39,8 @@ test/
 
 Repository SQL stays behind the shared database adapter. Transactions use SQLite write locking, foreign keys, WAL mode, and a busy timeout so invoice changes either complete together or roll back.
 
+Bills have a unique, sequential `invoice_number` for display and user actions. Their internal `id` remains the relational key for sold items, payments, and stock/cash movements. Existing bills receive numbers during migration; future numbers are allocated transactionally and are not reused after deletions.
+
 ## Tests
 
 ```powershell

@@ -6,6 +6,7 @@ import { pool, transaction } from './pool.js';
 
 const migrations = [
   { version: 1, file: new URL('./migrations/001_initial_schema.sql', import.meta.url) },
+  { version: 2, file: new URL('./migrations/002_bill_invoice_number.sql', import.meta.url) },
 ];
 
 export async function migrateDatabase({ seedFresh = false } = {}) {

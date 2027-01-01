@@ -230,12 +230,12 @@ describe("Express/SQLite API integration", () => {
           discount_amount: 0,
         });
       const overpaid = await request(app)
-        .post(`/api/bills/${issued.body.id}/payments`)
+        .post(`/api/bills/${issued.body.invoice_number}/payments`)
         .set("Authorization", `Bearer ${sellerToken}`)
         .send({ amount: 101, payment_method: "cash" });
       assert.equal(overpaid.status, 400);
       const wallet = await request(app)
-        .post(`/api/bills/${issued.body.id}/payments`)
+        .post(`/api/bills/${issued.body.invoice_number}/payments`)
         .set("Authorization", `Bearer ${sellerToken}`)
         .send({ amount: 60, payment_method: "wallet" });
       assert.equal(wallet.status, 201);
@@ -250,7 +250,7 @@ describe("Express/SQLite API integration", () => {
         0,
       );
       const cash = await request(app)
-        .post(`/api/bills/${issued.body.id}/payments`)
+        .post(`/api/bills/${issued.body.invoice_number}/payments`)
         .set("Authorization", `Bearer ${sellerToken}`)
         .send({ amount: 40, payment_method: "cash" });
       assert.equal(cash.status, 201);
@@ -291,7 +291,7 @@ describe("Express/SQLite API integration", () => {
         });
       assert.equal(issued.status, 201);
       const deleted = await request(app)
-        .delete(`/api/bills/${issued.body.id}`)
+        .delete(`/api/bills/${issued.body.invoice_number}`)
         .set("Authorization", `Bearer ${adminToken}`);
       assert.equal(deleted.status, 200);
       assert.equal(

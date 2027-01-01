@@ -5,7 +5,7 @@ export const resourceDefinitions = {
   products: { table: "product", key: "id" },
   sellingPriceHistory: { table: "selling_price_history", key: "id" },
   buyingPriceHistory: { table: "buying_price_history", key: "id" },
-  bills: { table: "bill", key: "id" },
+  bills: { table: "bill", key: "invoice_number" },
   soldItems: { table: "sold_item", key: "id" },
   paymentHistory: { table: "payment_history", key: "id" },
   cashMovements: { table: "cash_movement", key: "id" },

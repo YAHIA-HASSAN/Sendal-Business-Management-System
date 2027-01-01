@@ -229,10 +229,10 @@ export function usePOS() {
       });
       setPaymentStep(false);
       try {
-        setIssuedReceipt(await getBillDetails(bill.id));
+        setIssuedReceipt(await getBillDetails(bill.invoice_number));
       } catch {
         navigate("/Bills", {
-          state: { issuedInvoiceNumber: bill.id, printUnavailable: true },
+          state: { issuedInvoiceNumber: String(bill.invoice_number), printUnavailable: true },
         });
       }
     } catch (issueError) {

@@ -10,13 +10,13 @@ export const billingController = {
       .status(201)
       .json(
         await billingService.addBillPayment(
-          req.params.id,
+          req.params.invoiceNumber,
           req.body ?? {},
           req.user,
         ),
       ),
   get: async (req, res) =>
-    res.json(await billingService.getBill(req.params.id)),
+    res.json(await billingService.getBill(req.params.invoiceNumber)),
   remove: async (req, res) =>
-    res.json(await billingService.deleteBill(req.params.id, req.user)),
+    res.json(await billingService.deleteBill(req.params.invoiceNumber, req.user)),
 };

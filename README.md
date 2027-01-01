@@ -23,7 +23,7 @@ npm run db:setup
 npm run dev
 ```
 
-The API listens at `http://localhost:3001/api`. Its development database defaults to `Backend/data/sendal.sqlite`. On a new database, setup applies migrations and inserts demo data. The demo accounts are `admin / demo123` and `noah / demo123`.
+The API listens at `http://localhost:3001/api`. Its development database defaults to `Backend/data/sendal.sqlite`. On a new database, setup applies migrations and inserts demo data. The demo accounts are `admin / demo123` and `noah / demo123`. Each bill has a user-facing sequential invoice number separate from its internal database ID.
 
 In a second terminal, start the browser frontend:
 

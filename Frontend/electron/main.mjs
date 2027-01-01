@@ -5,6 +5,7 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { receiptDocument } from "./receipt-print.mjs";
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const appDirectory = app.getAppPath();
@@ -145,10 +146,22 @@ async function openMainWindow(frontendPort) {
     width: 1440, height: 920, minWidth: 980, minHeight: 680, show: false, autoHideMenuBar: true,
     webPreferences: { additionalArguments: [`--sendal-api=${apiBase}`], contextIsolation: true, nodeIntegration: false, preload: path.join(currentDirectory, "preload.cjs"), sandbox: true },
   });
-  ipcMain.handle("sendal:print-invoice", (event, contentHeight) => {
+  ipcMain.removeHandler("sendal:print-invoice");
+  ipcMain.handle("sendal:print-invoice", async (event, receipt) => {
     if (event.sender !== mainWindow.webContents) throw new Error("طلب طباعة غير مصرح به.");
-    const heightMicrons = Math.min(2_000_000, Math.max(60_000, Math.ceil((Number(contentHeight) * 25_400) / 96) + 6_000));
-    return new Promise((resolve, reject) => mainWindow.webContents.print({ silent: false, printBackground: true, margins: { marginType: "none" }, pageSize: { width: 80_000, height: heightMicrons } }, (success, reason) => success ? resolve() : reject(new Error(reason || "تعذرت طباعة الإيصال."))));
+    if (!receipt || !Number.isSafeInteger(receipt.number) || !Array.isArray(receipt.items) || !Array.isArray(receipt.payments)) throw new Error("بيانات الإيصال غير صالحة.");
+    const printWindow = new BrowserWindow({ show: false, width: 302, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+    try {
+      await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(receiptDocument(receipt))}`);
+      await printWindow.webContents.executeJavaScript("document.fonts.ready.then(() => true)");
+      const contentHeight = await printWindow.webContents.executeJavaScript("Math.ceil(document.querySelector('main').getBoundingClientRect().height)");
+      // Chromium measures CSS pixels at 96 dpi. The receipt includes its own padding.
+      const heightMicrons = Math.ceil(contentHeight * 25_400 / 96) + 2_000;
+      if (!Number.isFinite(heightMicrons) || heightMicrons <= 0) throw new Error("تعذر حساب طول الإيصال.");
+      await new Promise((resolve, reject) => printWindow.webContents.print({ silent: false, printBackground: true, margins: { marginType: "none" }, pageSize: { width: 80_000, height: heightMicrons } }, (success, reason) => success ? resolve() : reject(new Error(reason || "تعذرت طباعة الإيصال."))));
+    } finally {
+      if (!printWindow.isDestroyed()) printWindow.destroy();
+    }
   });
   mainWindow.once("ready-to-show", () => mainWindow.show());
   await mainWindow.loadURL(`http://127.0.0.1:${webServer.address().port}`);

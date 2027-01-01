@@ -22,10 +22,20 @@ export function createBillingRepository({
           [productId],
         )
       ).rows[0],
+    nextInvoiceNumber: async () => {
+      const current = await db.query("SELECT value FROM app_metadata WHERE key='next_invoice_number'");
+      const maximum = await db.query("SELECT COALESCE(MAX(invoice_number),0) AS maximum FROM bill");
+      const invoiceNumber = Math.max(Number(current.rows[0]?.value) || 1, Number(maximum.rows[0].maximum) + 1);
+      await db.query(
+        "INSERT INTO app_metadata(key,value) VALUES('next_invoice_number',$1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        [String(invoiceNumber + 1)],
+      );
+      return invoiceNumber;
+    },
     createBill: async (row) =>
       (
         await db.query(
-          "INSERT INTO bill(id,issue_datetime,status,seller_id,buyer_id,notes,amount,discount_amount) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *,amount::float8,discount_amount::float8",
+          "INSERT INTO bill(id,issue_datetime,status,seller_id,buyer_id,notes,amount,discount_amount,invoice_number) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *,amount::float8,discount_amount::float8",
           [
             row.id,
             row.datetime,
@@ -35,6 +45,7 @@ export function createBillingRepository({
             row.notes,
             row.amount,
             row.discount,
+            row.invoiceNumber,
           ],
         )
       ).rows[0],
@@ -90,8 +101,8 @@ export function createBillingRepository({
         "UPDATE cash_drawer SET balance=balance-$1,last_cash_movement=$2 WHERE id=(SELECT id FROM cash_drawer ORDER BY id LIMIT 1)",
         [amount, movementId],
       ),
-    lockBill: async (billId) =>
-      (await db.query("SELECT * FROM bill WHERE id=$1 FOR UPDATE", [billId]))
+    lockBillByNumber: async (invoiceNumber) =>
+      (await db.query("SELECT * FROM bill WHERE invoice_number=$1 FOR UPDATE", [invoiceNumber]))
         .rows[0],
     paidForBill: async (billId) =>
       Number(
@@ -106,6 +117,8 @@ export function createBillingRepository({
       db.query("UPDATE bill SET status=$1 WHERE id=$2", [status, billId]),
     getBill: async (billId) =>
       (await db.query("SELECT * FROM bill WHERE id=$1", [billId])).rows[0],
+    getBillByNumber: async (invoiceNumber) =>
+      (await db.query("SELECT * FROM bill WHERE invoice_number=$1", [invoiceNumber])).rows[0],
     deleteBill(billId, actor) {
       return runTransaction(async (client) => {
         const bill = (

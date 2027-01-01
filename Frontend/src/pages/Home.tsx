@@ -77,7 +77,7 @@ export default function Home() {
                         key={bill.id}
                         className={`border-t border-slate-100 ${index >= 3 ? "hidden sm:table-row" : ""}`}
                       >
-                        <td className="p-3 font-semibold">#{bill.number}</td>
+                        <td className="p-3 font-semibold">#{String(bill.number).padStart(5, "0")}</td>
                         <td className="p-3">{bill.issueDate}</td>
                         <td className="p-3">{bill.customerName}</td>
                         <td className="p-3">{money.format(bill.amount)}</td>

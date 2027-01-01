@@ -31,7 +31,7 @@
 
 @media print {
   @page {
-    size: 80mm auto;
+    size: auto;
     margin: 3mm;
   }
   html,

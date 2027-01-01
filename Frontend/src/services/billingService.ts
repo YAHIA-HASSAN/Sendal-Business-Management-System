@@ -28,7 +28,7 @@ export async function getInvoices(
         .reduce((sum, payment) => sum + payment.amount, 0);
       return {
         id: bill.id,
-        number: Number(String(bill.id).match(/\d+$/)?.[0] ?? 0),
+        number: bill.invoice_number,
         issueDate: bill.issue_datetime.slice(0, 10),
         amount: bill.amount,
         discountAmount: bill.discount_amount,
@@ -42,9 +42,9 @@ export async function getInvoices(
       };
     });
 }
-export async function getBillDetails(billId: string) {
-  const [bill, items, payments, products] = await Promise.all([
-    request<ApiBill>(`/bills/${encodeURIComponent(billId)}`),
+export async function getBillDetails(invoiceNumber: number | string) {
+  const bill = await request<ApiBill>(`/bills/${encodeURIComponent(invoiceNumber)}`);
+  const [items, payments, products] = await Promise.all([
     request<
       Array<{
         id: string;
@@ -53,9 +53,9 @@ export async function getBillDetails(billId: string) {
         quantity: number;
         price_per_each: number;
       }>
-    >(`/soldItems?bill_id=${encodeURIComponent(billId)}`),
+    >(`/soldItems?bill_id=${encodeURIComponent(bill.id)}`),
     request<ApiPayment[]>(
-      `/paymentHistory?bill_id=${encodeURIComponent(billId)}`,
+      `/paymentHistory?bill_id=${encodeURIComponent(bill.id)}`,
     ),
     request<ApiProduct[]>("/products"),
   ]);
@@ -109,11 +109,11 @@ export async function issueInvoice(input: {
   );
 }
 export const recordBillPayment = (
-  billId: string,
+  invoiceNumber: number | string,
   input: { amount: number; paymentMethod: string; userId: string },
 ) =>
   request(
-    `/bills/${encodeURIComponent(billId)}/payments`,
+    `/bills/${encodeURIComponent(invoiceNumber)}/payments`,
     json("POST", {
       amount: input.amount,
       payment_method: input.paymentMethod,

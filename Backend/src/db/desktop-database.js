@@ -88,14 +88,35 @@ async function importSQLiteFile(sourcePath) {
         for (const table of importOrder) {
           const targetColumns = (await target.query(`PRAGMA table_info("${table}")`)).rows.map((row) => row.name);
           const sourceColumns = new Set(source.pragma(`table_info("${table}")`).map((column) => column.name));
-          const columns = targetColumns.filter((column) => sourceColumns.has(column));
+          const columns = targetColumns.filter((column) =>
+            sourceColumns.has(column) || (table === 'bill' && column === 'invoice_number'),
+          );
           const names = columns.map((column) => `"${column}"`).join(',');
           const values = columns.map((_, index) => `$${index + 1}`).join(',');
           const insert = `INSERT INTO "${table}" (${names}) VALUES (${values})`;
-          const rows = source.prepare(`SELECT ${names} FROM "${table}"`).all();
-          for (const row of rows) await target.query(insert, columns.map((column) => row[column]));
+          const selectedColumns = columns.filter((column) => sourceColumns.has(column));
+          const selectedNames = selectedColumns.map((column) => `"${column}"`).join(',');
+          const sortBills = table === 'bill' ? ' ORDER BY issue_datetime,id' : '';
+          const rows = source.prepare(`SELECT ${selectedNames} FROM "${table}"${sortBills}`).all();
+          const seenInvoiceNumbers = new Set();
+          for (const [index, row] of rows.entries()) {
+            const parameters = columns.map((column) => {
+              if (column !== 'invoice_number') return row[column];
+              const sourceNumber = sourceColumns.has(column) ? Number(row[column]) : NaN;
+              if (Number.isInteger(sourceNumber) && sourceNumber > 0 && !seenInvoiceNumbers.has(sourceNumber)) {
+                seenInvoiceNumbers.add(sourceNumber);
+                return sourceNumber;
+              }
+              if (sourceColumns.has(column)) throw new Error('أرقام الفواتير في قاعدة المصدر غير صالحة أو مكررة.');
+              const generatedNumber = index + 1;
+              seenInvoiceNumbers.add(generatedNumber);
+              return generatedNumber;
+            });
+            await target.query(insert, parameters);
+          }
         }
         await target.query("INSERT INTO app_metadata(key,value) VALUES('demo_seed_data','imported') ON CONFLICT (key) DO NOTHING");
+        await target.query("UPDATE app_metadata SET value=CAST((SELECT COALESCE(MAX(invoice_number),0)+1 FROM bill) AS TEXT) WHERE key='next_invoice_number'");
       });
 
       const targetDb = new Database(databasePath, { readonly: true, fileMustExist: true });

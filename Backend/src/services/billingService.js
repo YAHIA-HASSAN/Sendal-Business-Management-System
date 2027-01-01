@@ -12,7 +12,7 @@ export function createBillingService(
     now = () => new Date().toISOString(),
   } = {},
 ) {
-  async function recordPayment(db, billId, payment, userId, datetime) {
+  async function recordPayment(db, billId, invoiceNumber, payment, userId, datetime) {
     const saved = await db.addPayment({
       billId,
       amount: payment.amount,
@@ -26,7 +26,7 @@ export function createBillingService(
         datetime,
         amount: payment.amount,
         type: "in",
-        reason: `دفعة نقدية للفاتورة ${billId}`,
+        reason: `دفعة نقدية للفاتورة رقم ${invoiceNumber}`,
         userId,
         billId,
       });
@@ -103,6 +103,7 @@ export function createBillingService(
         if (paid > total)
           throw fail(400, "المدفوع لا يمكن أن يتجاوز صافي الفاتورة.");
         const billId = `bill-${uuid()}`;
+        const invoiceNumber = await db.nextInvoiceNumber();
         const datetime = now();
         const remaining = roundMoney(total - paid);
         const bill = await db.createBill({
@@ -114,6 +115,7 @@ export function createBillingService(
           notes: String(input.notes ?? ""),
           amount: total,
           discount,
+          invoiceNumber,
         });
         for (const { product, quantity } of products.values()) {
           await db.createSoldItem({
@@ -137,6 +139,7 @@ export function createBillingService(
           await recordPayment(
             db,
             billId,
+            invoiceNumber,
             { ...payment, amount: Number(payment.amount) },
             actor.id,
             datetime,
@@ -144,27 +147,31 @@ export function createBillingService(
         return bill;
       });
     },
-    async addBillPayment(billId, input, actor) {
+    async addBillPayment(invoiceNumberInput, input, actor) {
+      const invoiceNumber = Number(invoiceNumberInput);
+      if (!Number.isSafeInteger(invoiceNumber) || invoiceNumber <= 0)
+        throw fail(400, "رقم الفاتورة غير صالح.");
       const amount = Number(input.amount);
       if (!Number.isFinite(amount) || amount <= 0)
         throw fail(400, "مبلغ الدفعة غير صالح.");
       if (!["cash", "wallet", "card", "bank"].includes(input.payment_method))
         throw fail(400, "طريقة الدفع غير صالحة.");
       return repository.transaction(async (db) => {
-        const bill = await db.lockBill(billId);
+        const bill = await db.lockBillByNumber(invoiceNumber);
         if (!bill) throw fail(404, "الفاتورة غير موجودة.");
-        const paid = await db.paidForBill(billId);
+        const paid = await db.paidForBill(bill.id);
         if (roundMoney(paid + amount) > Number(bill.amount))
           throw fail(400, "الدفعة تتجاوز المبلغ المتبقي.");
         const payment = await recordPayment(
           db,
-          billId,
+          bill.id,
+          bill.invoice_number,
           { amount, payment_method: input.payment_method },
           actor.id,
           now(),
         );
         await db.updateBillStatus(
-          billId,
+          bill.id,
           roundMoney(paid + amount) === Number(bill.amount)
             ? "paid"
             : "partial",
@@ -172,13 +179,21 @@ export function createBillingService(
         return payment;
       });
     },
-    async deleteBill(billId, actor) {
-      const bill = await repository.deleteBill(billId, actor);
+    async deleteBill(invoiceNumberInput, actor) {
+      const invoiceNumber = Number(invoiceNumberInput);
+      if (!Number.isSafeInteger(invoiceNumber) || invoiceNumber <= 0)
+        throw fail(400, "رقم الفاتورة غير صالح.");
+      const existingBill = await repository.getBillByNumber(invoiceNumber);
+      if (!existingBill) throw fail(404, "الفاتورة غير موجودة.");
+      const bill = await repository.deleteBill(existingBill.id, actor);
       if (!bill) throw fail(404, "الفاتورة غير موجودة.");
       return bill;
     },
-    async getBill(billId) {
-      const bill = await repository.getBill(billId);
+    async getBill(invoiceNumberInput) {
+      const invoiceNumber = Number(invoiceNumberInput);
+      if (!Number.isSafeInteger(invoiceNumber) || invoiceNumber <= 0)
+        throw fail(400, "رقم الفاتورة غير صالح.");
+      const bill = await repository.getBillByNumber(invoiceNumber);
       if (!bill) throw fail(404, "الفاتورة غير موجودة.");
       return bill;
     },

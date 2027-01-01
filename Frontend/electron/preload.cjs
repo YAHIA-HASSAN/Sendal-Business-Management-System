@@ -5,5 +5,5 @@ const apiBase = apiArgument?.slice("--sendal-api=".length);
 
 contextBridge.exposeInMainWorld("sendalDesktop", {
   apiBase: apiBase || "/api",
-  printInvoice: (contentHeight) => ipcRenderer.invoke("sendal:print-invoice", contentHeight),
+  printInvoice: (receipt) => ipcRenderer.invoke("sendal:print-invoice", receipt),
 });

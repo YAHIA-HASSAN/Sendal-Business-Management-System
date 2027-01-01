@@ -52,8 +52,8 @@ export const resourceRepository = {
     const rows = (await pool.query(sql, params)).rows;
     return resource === "users" ? rows.map(safeUser) : rows;
   },
-  async getBill(id) {
-    return (await pool.query("SELECT * FROM bill WHERE id=$1", [id])).rows[0];
+  async getBill(invoiceNumber) {
+    return (await pool.query("SELECT * FROM bill WHERE invoice_number=$1", [invoiceNumber])).rows[0];
   },
   async createCategory(name) {
     return (
@@ -133,9 +133,9 @@ export const resourceRepository = {
   async impactedBills(productId) {
     return (
       await pool.query(
-        "SELECT DISTINCT b.id FROM bill b JOIN sold_item s ON s.bill_id=b.id WHERE s.product_id=$1 ORDER BY b.id",
+        "SELECT DISTINCT b.invoice_number FROM bill b JOIN sold_item s ON s.bill_id=b.id WHERE s.product_id=$1 ORDER BY b.invoice_number",
         [productId],
       )
-    ).rows.map((row) => row.id);
+    ).rows.map((row) => row.invoice_number);
   },
 };

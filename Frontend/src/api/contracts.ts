@@ -24,6 +24,7 @@ export type ApiPrice = {
 export type ApiCustomer = { id: string; name: string; phone_number: string };
 export type ApiBill = {
   id: string;
+  invoice_number: number;
   issue_datetime: string;
   status: BillRecord["status"];
   seller_id: string;
